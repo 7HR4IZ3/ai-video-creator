@@ -133,8 +133,7 @@ def engine_kokoro(refs):
 
 
 def engine_chatterbox(refs, nano):
-    import copy
-
+    import torch
     from chatterbox.tts_turbo import ChatterboxTurboTTS
     from huggingface_hub import snapshot_download
     name = "chatterbox-nano" if nano else "chatterbox-turbo"
@@ -145,12 +144,15 @@ def engine_chatterbox(refs, nano):
     conds = {}
 
     def speak(speaker, text):
-        if speaker not in conds:
-            model.prepare_conditionals(str(refs / f"{speaker}.wav"))
-            conds[speaker] = copy.deepcopy(model.conds)
-        model.conds = conds[speaker]
-        wav = model.generate(chatterbox_text(text), temperature=profile["temperature"], top_p=profile["top_p"],
-                             repetition_penalty=profile["repetition_penalty"])
+        with torch.inference_mode():
+            if speaker not in conds:
+                # prepare_conditionals builds a fresh Conditionals object, so keeping a reference per
+                # speaker is enough (its tensors are not graph leaves and cannot be deep-copied).
+                model.prepare_conditionals(str(refs / f"{speaker}.wav"))
+                conds[speaker] = model.conds
+            model.conds = conds[speaker]
+            wav = model.generate(chatterbox_text(text), temperature=profile["temperature"], top_p=profile["top_p"],
+                                 repetition_penalty=profile["repetition_penalty"])
         return wav.detach().cpu().numpy().reshape(-1)
 
     return speak, model.sr, {"revision": profile["revision"], "voices": "cloned from refs"}
