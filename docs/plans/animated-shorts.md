@@ -1,13 +1,24 @@
 # Animated interactive Shorts
 
-Status: plan only. Nothing here is implemented yet.
+Status: renderer spike in `animation/` (5 s test clip, renders in about 5 s on CPU). Everything else is planned.
+
+## Decisions
+
+- Format: **Three Witnesses** first; **The Loop** later as occasional specials.
+- Mood and style: **comic**. Chunky ink outlines, flat fills, halftone textures, squash-and-stretch, bouncy easing, word-pop captions.
+- Narration: **voice-over**, using the existing local Chatterbox Turbo voice.
+- Answer reveal: **both** a comment on the video and a short recap at the start of the next episode.
+- Release time: any. Publish on merge, optionally with `publishAt`.
+- Review before publish: yes, merging the episode PR is the approval.
+- No affiliate monetization.
+- **No paid external APIs.** Everything runs from local, open tools that also run on a stock GitHub runner. See "Local-only toolchain".
 
 ## Product contract
 
 One original, code-drawn animated YouTube Short per day. Each episode is a short interactive puzzle story that is easy to follow on the first watch, but hides a twist that is only obvious on a second watch. The viewer answers in the comments; the answer is revealed in a pinned comment and/or the next episode.
 
 - Format: 1080×1920, 30 fps, 30–50 s (short enough that the Shorts autoloop invites the rewatch).
-- Everything is drawn in code. No AI image or video models. Sound effects are synthesized; narration (if the format uses it) reuses the existing Chatterbox Turbo voice.
+- Everything is drawn in code. No AI image or video models. Sound effects are synthesized; narration uses the existing local Chatterbox Turbo voice.
 - Original characters, settings and art direction. Genre conventions are fine; copying any existing channel's look, characters or stories is not.
 - Nothing is published without the owner's review.
 
@@ -20,9 +31,25 @@ One original, code-drawn animated YouTube Short per day. Each episode is a short
 | Render, inspect stills, diff against intent, fix, re-render | Claude, in the session |
 | Review and approve | Owner, by merging the episode PR |
 | Final render (reproducible) and YouTube upload | GitHub Actions, no AI involved |
-| Pinned answer comment after N hours | GitHub Actions, from the episode file |
+| Answer comment after N hours | GitHub Actions, from the episode file (owner pins it in YouTube Studio) |
 
 Claude performs the jobs the "Astra" article assigns to a video model: building the style bible, writing the renderer, the render/compare/fix loop, and episode JSON. Claude cannot ingest video with sound natively; for any reference study it extracts frames with ffmpeg and transcribes or analyzes audio with tools.
+
+## Local-only toolchain
+
+| Need | Tool | Where it runs | Cost |
+| --- | --- | --- | --- |
+| Story, script, clue design, captions, metadata | Claude, in the owner's interactive session | Session | Owner's existing Claude plan |
+| Drawing | pycairo (prebuilt wheels on PyPI) | Session and CI | Free |
+| Sound effects | numpy synthesis | Session and CI | Free |
+| Narration | Chatterbox Turbo, CPU, locked env already in `requirements/` | CI (see note) | Free |
+| Caption timing | Existing local forced alignment (`RENDER_PYTHON`) | CI | Free |
+| Encode and mux | FFmpeg | Session and CI | Free |
+| Upload and comment | YouTube Data API v3 with existing OAuth secrets | CI | Free, within the daily quota |
+
+No LLM or other model API is called from CI: the creative work is already committed in `episode.json` by the time CI runs. The YouTube Data API is the only external service. Publishing to YouTube requires it, and it is free within its quota. The API can post comments but cannot pin them, so the owner pins the answer comment by hand (one tap in Studio). The next episode's opening recap also carries the answer.
+
+Note: this cloud session's network does not allow Hugging Face, so Chatterbox weights cannot be downloaded here. In-session previews therefore use synthesized sound only, with timing estimated from the script. The PR preview workflow renders the voiced version. Allowing the Hugging Face hosts in the environment would enable voiced previews in-session too.
 
 ## Format ideas
 
@@ -42,7 +69,7 @@ Recommendation: start with **Three Witnesses**. It is the easiest to understand,
 animation/
   style/bible.json          # palette, canvas, character specs, camera moves, caption rules, audio cues
   renderer/                 # scene functions, character rig, caption layout, sfx synthesis
-  cli.ts                    # render | stills | preview | validate
+  renderer/render.py        # render | stills | preview | validate (Python CLI)
 episodes/
   0001/episode.json         # script, cast, scenes, timings, clue, answer, captions
   0001/meta.json            # title, description, tags, publish time, answer comment
@@ -83,17 +110,17 @@ Rendered MP4s are **not** committed. CI re-renders from `episode.json` (renders 
 3. Claude opens a PR. `shorts-preview.yml` renders and attaches the MP4 as an artifact.
 4. Owner watches the preview, requests changes or merges.
 5. `shorts-publish.yml` renders again and uploads via the YouTube Data API (title with #Shorts, description, tags, `publishAt` for a scheduled release). It records the video ID back in `meta.json`.
-6. A scheduled job posts and pins the answer comment after the configured delay.
+6. A scheduled job posts the answer comment after the configured delay; the owner pins it. The next episode opens with a two-second "Last time: it was Mira!" recap.
 
 ## Build order
 
-1. **Renderer spike:** pick the stack (Python + cairo or Node canvas, muxed with ffmpeg), draw one character, one background and one caption, and render a 5 s clip at 1080×1920.
+1. **Renderer spike (done):** Python + pycairo piped to FFmpeg; one character rig, a room, a word-pop caption, synthesized sound effects, a 5 s 1080×1920 clip and review stills.
 2. **Style bible v1:** an original art direction (palette, character rig, camera moves, caption style, sfx list). Owner signs off on still frames.
 3. **Format template:** scene functions for Three Witnesses (incident, alibi, flashback, end card), plus the episode schema and `validate`.
 4. **Episode 0001 end-to-end locally,** with the render, stills and the check loop.
 5. **CI preview workflow** on PRs.
 6. **Publish workflow:** reuse `src/uploaders/youtube.ts` and the existing YTB_* secrets. Replace the placeholder `youtube-upload.yml`. Upload as private first for testing.
-7. **Answer-comment job.**
+7. **Answer-comment job** (posts the comment; pinning is manual).
 8. **Second format** (The Loop) once the first is stable.
 
 ## Risks and rules
@@ -106,7 +133,6 @@ Rendered MP4s are **not** committed. CI re-renders from `episode.json` (renders 
 
 ## Open questions
 
-- Narrated voice-over, or captions and sound effects only?
-- Answer reveal: pinned comment, next episode's opening, or both?
-- Release time of day and timezone for `publishAt`.
-- Series name and visual direction (cozy, eerie, comic).
+- Series name.
+- Bundled comic display font (an OFL-licensed font committed to the repo, so CI does not depend on system fonts).
+- Narrator: a single narrator voice, or the narrator plus distinct witness voices (Chatterbox reference audio per character)?

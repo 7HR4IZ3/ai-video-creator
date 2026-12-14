@@ -1,0 +1,33 @@
+{
+  "version": 0,
+  "note": "Spike draft. Original comic style: chunky ink outlines, flat fills, halftone wall texture, squash-and-stretch.",
+  "canvas": { "width": 1080, "height": 1920, "fps": 30 },
+  "ink": "#1d1a2b",
+  "outline_px": 9,
+  "palette": {
+    "wall": "#ffd66b",
+    "wall_dots": "#f4b942",
+    "floor": "#e07a5f",
+    "floor_line": "#c4603f",
+    "sky": "#8fd3ff",
+    "window_frame": "#fff4dc",
+    "table": "#8d5a3b",
+    "vase": "#5b8def",
+    "caption_bg": "#ffffff",
+    "caption_text": "#1d1a2b",
+    "accent": "#ff3d7f",
+    "shadow": "#1d1a2b"
+  },
+  "characters": {
+    "mira": { "body": "#3fc1a5", "head": "#ffcfa8", "cheek": "#ff9a8a", "hair": "#2b2d42" }
+  },
+  "captions": {
+    "max_words_per_line": 6,
+    "font": "DejaVu Sans",
+    "size_px": 72,
+    "safe_top_px": 260,
+    "safe_bottom_px": 480,
+    "accent_rule": "one accent word per line: the word that carries the joke or the clue"
+  },
+  "camera": { "push_in_per_beat": 0.06, "punch_zoom": 0.12 }
+}
