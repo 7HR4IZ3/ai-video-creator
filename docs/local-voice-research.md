@@ -43,6 +43,20 @@ Store each voice as `animation/voices/<id>/` containing the reference clip, its 
 - **Record:** synthesis time, peak memory, real-time factor, artifacts, and a word-level check against the script (alignment failures).
 - **Decide by listening:** narrator first (comic timing, identity stability), then the character voices (distinctness next to the narrator).
 
+### Measured on GitHub-hosted runners (2026-12-14)
+
+[Run 49328142993](https://github.com/7HR4IZ3/ai-video-creator/actions/runs/49328142993): `ubuntu-latest`, 4 CPU threads, the fixed 10-line script in `animation/voices/audition-script.json`. "Time ratio" is generation time divided by audio length, excluding model load; below 1 means faster than real time.
+
+| Engine | Load s | Audio s | Generation s | Time ratio | Peak RAM | Voices |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pocket TTS 4.0.1 | 5.7 | 38.5 | 10.6 | 0.28 | 1.1 GB | catalog voices (no HF token, so cloning unavailable) |
+| Kokoro | 7.4 | 37.2 | 10.3 | 0.28 | 1.9 GB | presets |
+| Chatterbox Nano | 32.8 | 33.6 | 71.9 | 2.14 | 4.5 GB | cloned from synthetic refs |
+| Chatterbox Turbo | 51.3 | 33.5 | 100.0 | 2.98 | 6.4 GB | cloned from synthetic refs |
+| MOSS-TTS-Nano ONNX | (per line) | 35.4 | 110.3 | 3.11 | 2.2 GB | cloned from synthetic refs; each line reloads the model, so this is pessimistic |
+
+Every engine finishes a 40 s episode in under 2.5 minutes, so speed does not decide the choice for one episode a day; listening does. Chatterbox Turbo's 6.4 GB peak is close to the 8 GB limit of private-repository standard runners. Chatterbox output carries Resemble's inaudible Perth watermark by design. The first run failed for both Chatterbox jobs because the adapter deep-copied conditioning tensors; it now keeps them by reference.
+
 ### Sources
 
 - [Kyutai Pocket TTS repository](https://github.com/kyutai-labs/pocket-tts), [model card](https://huggingface.co/kyutai/pocket-tts), [voice licenses](https://huggingface.co/kyutai/tts-voices), [launch post](https://kyutai.org/blog/2026-01-13-pocket-tts)
