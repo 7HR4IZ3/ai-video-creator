@@ -1,5 +1,59 @@
 # Local narration research
 
+## December 2026 update: narrator plus character voices for animated Shorts
+
+Researched 2026-12-14 for the comic Shorts in `docs/plans/animated-shorts.md`: one narrator per episode plus occasional character voices, synthesized on CPU-only GitHub-hosted runners, no paid APIs, output used in public (and potentially monetized) videos. Source reading only. Nothing below has been run on a runner yet. "Verified" means read from the project's own GitHub README or LICENSE file. Model-card licenses on Hugging Face could not be opened from this session, so weight licenses must be confirmed there before locking.
+
+### Requirements that change the ranking
+
+- **Expressive, comic delivery** matters more than raw speed. Episodes are 30–50 s, so even 1× real time is acceptable on a 2-core private-repo runner.
+- **Several distinct voices from one install.** Character voices should come from the same engine as the narrator (one dependency set, one cache), selected by a reference clip or a preset.
+- **Commercially usable weights and voices.** Both the model license and each reference voice's license count.
+
+### Candidates
+
+| Model | Size / CPU claim | Voices | License (code / weights) | Fit |
+| --- | --- | --- | --- | --- |
+| **Chatterbox Turbo** (already integrated) | 350M; CPU works but slowest here | Clone from reference clip; vocal tags such as `[laugh]` | MIT (verified earlier) | **Narrator default.** Most expressive option already wired into CI. |
+| **Chatterbox Nano** | 110M; vendor: 3× real time on 8 cores | Clone from reference; same tags; same `ChatterboxTurboTTS` API with `nano=True` | MIT | Same engine, faster; audition as the narrator or for character lines. |
+| **Kyutai Pocket TTS** | ~100M; README: ~6× real time on 2 cores of an M4, "uses only 2 CPU cores", no GPU speedup | Clone from a WAV; 25+ catalog voices with per-voice licenses; voices can be exported to fast-loading embeddings; small 2M–18M English variants | Code MIT (verified LICENSE). Weights: see HF card; secondary sources say CC-BY-4.0, cloning gated behind accepting terms | **Strongest new CPU candidate**, especially for character voices on 2-core runners. Has a CPU-only install path that avoids CUDA wheels. |
+| **MOSS-TTS-Nano** | 0.1B; ONNX CPU build with no PyTorch, README: runs on a single M4 core | Zero-shot cloning (main mode); 20 languages; 48 kHz stereo | Apache-2.0 (verified repo LICENSE); the HF card has deferred to that file | Good audition candidate; ONNX makes CI install light. Expressiveness unknown. |
+| **Kokoro-82M** | 82M; fast | Presets only, no cloning | Apache-2.0 | Baseline. Also useful for generating **synthetic reference clips** for other engines (see below). |
+| **Gradium Phonon 31M** (Oct 2026) | 31M; vendor: ~30× real time on an M5 | English presets (count differs by source); no cloning | 31M English: Apache-2.0. **40M variants: CC BY-NC (exclude)** | Very fast but likely flatter; audition for small side-character lines only. |
+| **NeuTTS Air** | 0.5B-class; GGUF Q4/Q8 via llama.cpp on CPU | Clone from 3–15 s reference plus transcript | Air reportedly Apache-2.0; other NeuTTS models use a custom "Open License" | Optional audition. A watermark claim exists but is unconfirmed. |
+
+**Excluded:** Fish S2 Pro (research license), Phonon 40M (non-commercial), Higgs TTS 3 (attribution and product terms; GPU-class), Qwen3-TTS 1.7B (needs GPU for reasonable speed; keep only as an occasional quality reference), and Spero-1 (sources disagree on whether its weights are released at all).
+
+### Where character voices come from
+
+Cloning-based engines need a reference clip for every voice, and that clip's rights matter as much as the model's.
+
+1. **Preferred: synthetic references.** Generate a short neutral clip with an Apache-licensed preset engine (Kokoro or Phonon 31M), then use it as the reference for Chatterbox, Pocket TTS or MOSS. No real person's voice is involved. Pitch and speed can be shifted before cloning to widen the cast.
+2. **Catalog voices with permissive per-voice licenses** (for example, Pocket TTS's catalog notes the license for each voice; VCTK-derived voices are CC-BY 4.0, which requires attribution in the description).
+3. **The owner's own voice, or friends with written consent.**
+
+Never clone a recognizable real person (celebrity or creator) without permission.
+
+Store each voice as `animation/voices/<id>/` containing the reference clip, its source and license, and the engine settings. Commit that directory so CI is reproducible.
+
+### Proposed audition (extends the existing Expressive voice workflow)
+
+- **Script:** one 40 s comic episode script: a narrator with a deadpan setup, a punchline with a laugh tag, a whispered aside, and two short character lines.
+- **Engines:** Chatterbox Turbo, Chatterbox Nano, Pocket TTS (default and 18M), MOSS-TTS-Nano ONNX, Kokoro, Phonon 31M. Each runs as its own matrix job on `ubuntu-latest`, cold and warm.
+- **Record:** synthesis time, peak memory, real-time factor, artifacts, and a word-level check against the script (alignment failures).
+- **Decide by listening:** narrator first (comic timing, identity stability), then the character voices (distinctness next to the narrator).
+
+### Sources
+
+- [Kyutai Pocket TTS repository](https://github.com/kyutai-labs/pocket-tts), [model card](https://huggingface.co/kyutai/pocket-tts), [voice licenses](https://huggingface.co/kyutai/tts-voices), [launch post](https://kyutai.org/blog/2026-01-13-pocket-tts)
+- [MOSS-TTS-Nano repository](https://github.com/OpenMOSS/MOSS-TTS-Nano), [model card](https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano-100M)
+- [Gradium Phonon announcement](https://gradium.ai/blog/release-phonon-open-weight), [MarkTechPost summary](https://www.marktechpost.com/2026/10/22/gradium-phonon-31m-on-device-tts/)
+- [NeuTTS repository](https://github.com/neuphonic/neuTTS), [NeuTTS Air model card](https://huggingface.co/neuphonic/neutts-air)
+- [Chatterbox repository](https://github.com/resemble-ai/chatterbox)
+- Secondary roundups (used for discovery, not as evidence): [Thunder Compute](https://www.thundercompute.com/blog/best-open-source-text-to-speech-models), [ocdevel](https://ocdevel.com/blog/20250720-tts)
+
+## Earlier research (October 2026)
+
 Verified against primary sources on 2026-10-14. This is source research, not a listening test or a benchmark on this computer. No models were installed or downloaded. Context7 was used to resolve and query `/blaizzy/mlx-audio`, then cross-checked against upstream documentation.
 
 ## Recommendation
