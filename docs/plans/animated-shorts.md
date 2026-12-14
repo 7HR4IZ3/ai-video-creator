@@ -1,9 +1,10 @@
-# Animated interactive Shorts
+# Double Take: animated interactive Shorts
 
 Status: renderer spike in `animation/` (5 s test clip, renders in about 5 s on CPU). Everything else is planned.
 
 ## Decisions
 
+- Series name: **Double Take**.
 - Format: **not fixed.** Every episode is built from reusable story devices. **Loop** is the default spine; **Two Angles** and **Pick a Door** are first-class devices, and others (witnesses, forged log) can be added later. See "Story devices".
 - Mood and style: **comic**. Chunky ink outlines, flat fills, halftone textures, squash-and-stretch, bouncy easing, word-pop captions.
 - Narration: **one narrator** for every episode, with extra character voices only when a scene needs them. Voice models: see `docs/local-voice-research.md` (December 2026 update).
@@ -153,6 +154,5 @@ Beat times are not written by hand. They come from the narration's measured dura
 
 ## Open questions
 
-- Series name (candidates in chat: Double Take, Loopsville, Second Look, Rewind Ridge).
 - Bundled comic display font (an OFL-licensed font committed to the repo, so CI does not depend on system fonts).
-- Narrator and character voice model: run the voice audition described in `docs/local-voice-research.md`.
+- Narrator and character voice model: run **Double Take cast voice audition** (`.github/workflows/cast-voice-audition.yml`, script and cast in `animation/voices/`) and choose by listening.

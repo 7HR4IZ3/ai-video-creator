@@ -1,0 +1,17 @@
+{
+  "version": "double-take-audition-v1",
+  "title": "The Last Slice",
+  "note": "Fixed fictional 40-second comic episode for voice auditions. Tags in square brackets are Chatterbox vocal events ([chuckle], [laugh], [sigh]); other engines drop them.",
+  "lines": [
+    { "speaker": "narrator", "text": "This is Mira. Mira has never, ever, eaten the last slice.", "pause_ms": 250 },
+    { "speaker": "mira", "text": "Never. I have principles.", "pause_ms": 200 },
+    { "speaker": "narrator", "text": "This is Bram. Bram baked the cake. Bram counted the slices. Twice.", "pause_ms": 250 },
+    { "speaker": "bram", "text": "There were eight. Now there are... seven.", "pause_ms": 300 },
+    { "speaker": "narrator", "text": "[chuckle] Now, you might think this is about the cake. It is not.", "pause_ms": 200 },
+    { "speaker": "mira", "text": "I was in the garden all afternoon! Ask the gnome.", "pause_ms": 200 },
+    { "speaker": "narrator", "text": "The gnome declined to comment.", "pause_ms": 300 },
+    { "speaker": "bram", "text": "Then why is there frosting... on your elbow?", "pause_ms": 250 },
+    { "speaker": "mira", "text": "[sigh] That is... decorative.", "pause_ms": 300 },
+    { "speaker": "narrator", "text": "Watch again. The answer was on screen from the very first second. Because this is Mira.", "pause_ms": 0 }
+  ]
+}

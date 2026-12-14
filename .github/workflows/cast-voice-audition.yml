@@ -1,0 +1,161 @@
+name: Double Take cast voice audition
+
+# Renders the same 40-second comic script (narrator + two characters) with each local CPU voice engine.
+# Character references are synthetic Kokoro clips, so no real person's voice is cloned.
+# No paid APIs and no publishing: the output is artifacts plus a comparison table.
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine:
+        description: Engine to audition, or all
+        type: choice
+        default: all
+        options: [all, chatterbox-turbo, chatterbox-nano, pocket-tts, moss-onnx, kokoro]
+      cpu_threads:
+        description: CPU threads per engine
+        type: string
+        default: '4'
+
+permissions:
+  contents: read
+
+env:
+  TTS_SEED: '42'
+  HF_HUB_DISABLE_TELEMETRY: '1'
+  TOKENIZERS_PARALLELISM: 'false'
+  MOSS_COMMIT: dc75ef90620157bc73cd2950614c79b4eba3ee01
+  POCKET_TTS_VERSION: 4.0.1
+
+jobs:
+  refs:
+    name: Synthetic reference voices
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HF_HOME: ${{ github.workspace }}/.cache/huggingface
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          version: 0.7.14
+          cache-dependency-glob: requirements/story/*.txt
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng libsndfile1
+      - name: Install Kokoro (pinned)
+        run: |
+          uv venv --python 3.11 .voice-venv
+          uv pip sync --python .voice-venv/bin/python --extra-index-url https://download.pytorch.org/whl/cpu requirements/story/kokoro.txt
+      - uses: actions/cache@v4
+        with:
+          path: .cache/huggingface
+          key: cast-weights-v1-kokoro-${{ hashFiles('config/voice-profiles.json') }}
+      - run: .voice-venv/bin/python animation/voices/audition.py refs --out audition/refs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cast-refs
+          path: audition/refs/
+          retention-days: 14
+
+  voice:
+    name: Voice ${{ matrix.engine }}
+    needs: refs
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: ${{ fromJSON(inputs.engine == 'all' && '["chatterbox-turbo","chatterbox-nano","pocket-tts","moss-onnx","kokoro"]' || format('["{0}"]', inputs.engine)) }}
+    env:
+      ENGINE: ${{ matrix.engine }}
+      TTS_CPU_THREADS: ${{ inputs.cpu_threads }}
+      HF_HOME: ${{ github.workspace }}/.cache/huggingface
+      # Optional: a read token whose account accepted the Pocket TTS terms enables cloning there.
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          version: 0.7.14
+          cache-dependency-glob: requirements/story/*.txt
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng libsndfile1 sox
+      - uses: actions/download-artifact@v4
+        with:
+          name: cast-refs
+          path: audition/refs
+      - name: Install this engine's CPU dependencies
+        shell: bash
+        run: |
+          uv venv --python 3.11 .voice-venv
+          PY=.voice-venv/bin/python
+          CPU=https://download.pytorch.org/whl/cpu
+          case "$ENGINE" in
+            kokoro) uv pip sync --python $PY --extra-index-url $CPU requirements/story/kokoro.txt ;;
+            chatterbox-*) uv pip sync --python $PY --extra-index-url $CPU requirements/story/chatterbox.txt ;;
+            pocket-tts)
+              # Audition install: top-level pin only. Lock fully once an engine is chosen.
+              uv pip install --python $PY --extra-index-url $CPU --index-strategy unsafe-best-match \
+                "pocket-tts==$POCKET_TTS_VERSION" soundfile ;;
+            moss-onnx)
+              git clone --filter=blob:none https://github.com/OpenMOSS/MOSS-TTS-Nano.git .moss
+              git -C .moss checkout --quiet "$MOSS_COMMIT"
+              echo "MOSS_DIR=$GITHUB_WORKSPACE/.moss" >> "$GITHUB_ENV"
+              # ONNX inference path only: no transformers, no WeTextProcessing (disabled at runtime).
+              uv pip install --python $PY --extra-index-url $CPU --index-strategy unsafe-best-match \
+                "torch==2.7.0+cpu" "torchaudio==2.7.0+cpu" "onnxruntime>=1.20.0" numpy sentencepiece soundfile huggingface_hub ;;
+          esac
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .cache/huggingface
+            .moss/models
+          key: cast-weights-v1-${{ matrix.engine }}-${{ hashFiles('config/voice-profiles.json', '.github/workflows/cast-voice-audition.yml') }}
+      - name: Render the fixed script
+        run: |
+          [ -n "$HF_TOKEN" ] || unset HF_TOKEN
+          .voice-venv/bin/python animation/voices/audition.py render --engine "$ENGINE" --refs audition/refs --out "audition/$ENGINE" 2>&1 | tee "audition/$ENGINE.log"; exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Upload this engine even if it failed
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-${{ matrix.engine }}
+          path: |
+            audition/${{ matrix.engine }}/
+            audition/${{ matrix.engine }}.log
+          retention-days: 14
+
+  summary:
+    name: Comparison table
+    needs: voice
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: voice-*
+          path: results
+      - name: Write the comparison to the job summary
+        shell: python
+        run: |
+          import json, os, pathlib
+          rows = ["| Engine | Load s | Audio s | Generation s | RTF (lower is faster) | Peak RAM MB | Voices | Problems |",
+                  "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+          for report in sorted(pathlib.Path("results").rglob("report.json")):
+              r = json.loads(report.read_text())
+              problems = sum(bool(l["problems"]) for l in r["lines"]) + len(r["failures"])
+              voices = r["engineInfo"].get("voices")
+              voices = ", ".join(f"{k}={v}" for k, v in voices.items()) if isinstance(voices, dict) else voices
+              rows.append(f"| {r['engine']} | {r['loadSeconds']} | {r['audioSeconds']} | {r['generationSeconds']} | "
+                          f"{r['realtimeFactor']} | {r['peakRssMb']} | {voices} | {problems} |")
+          text = "## Cast voice audition\n\n" + "\n".join(rows) + \
+                 "\n\nListen to each `voice-*` artifact's `episode.mp3`. Engines with no row failed before writing a report; see their log.\n"
+          pathlib.Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(text)
+          print(text)

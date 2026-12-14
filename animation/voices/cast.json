@@ -1,0 +1,16 @@
+{
+  "note": "Double Take cast voices. Reference clips are synthetic: Kokoro (Apache-2.0) presets, pitch-shifted, so no real person's voice is cloned. Cloning engines read the generated reference clips; preset-only engines use the presets listed under each engine.",
+  "reference_text": "Okay, here is the thing. Nobody touched the cake, and that is my final answer. Now, about the cat.",
+  "speakers": {
+    "narrator": { "kokoro_voice": "bm_george", "pitch_semitones": 0, "role": "Deadpan, warm storyteller; the main voice of every episode." },
+    "mira": { "kokoro_voice": "af_bella", "pitch_semitones": 2, "role": "Quick, bright, a little too confident." },
+    "bram": { "kokoro_voice": "am_puck", "pitch_semitones": -2, "role": "Slow, gentle, easily alarmed." }
+  },
+  "engines": {
+    "kokoro": { "presets": { "narrator": "bm_george", "mira": "af_bella", "bram": "am_puck" } },
+    "pocket-tts": {
+      "note": "Cloning from a WAV needs the gated Hugging Face weights (accept terms and set HF_TOKEN). Without them the adapter falls back to these catalog voices and records it in the report.",
+      "presets": { "narrator": "marius", "mira": "alba", "bram": "jean" }
+    }
+  }
+}

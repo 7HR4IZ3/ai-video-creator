@@ -1,4 +1,5 @@
 {
+  "series": "Double Take",
   "version": 0,
   "note": "Spike draft. Original comic style: chunky ink outlines, flat fills, halftone wall texture, squash-and-stretch.",
   "canvas": { "width": 1080, "height": 1920, "fps": 30 },
